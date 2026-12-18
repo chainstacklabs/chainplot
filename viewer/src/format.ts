@@ -170,7 +170,7 @@ export function formatCell(value: unknown, column: ColumnMeta): Formatted {
 const TEXT_TYPE = /^VARCHAR(\(\s*\d+\s*\))?$/i;
 
 const NUMERIC_TYPE =
-  /^(U?(TINY|SMALL|BIG|HUGE)INT|U?INTEGER|FLOAT|REAL|DOUBLE|DECIMAL(\(\s*\d+\s*,\s*\d+\s*\))?)$/i;
+  /^(U?(TINY|SMALL|BIG|HUGE)INT|U?INTEGER|BIGNUM|VARINT|FLOAT|REAL|DOUBLE|DECIMAL(\(\s*\d+\s*,\s*\d+\s*\))?)$/i;
 
 /**
  * Whether a column should be read as a column of numbers.

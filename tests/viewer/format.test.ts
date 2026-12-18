@@ -354,7 +354,7 @@ describe("isNumericColumn", () => {
   // A list of numbers is not a number: it renders as "[1, 2, 3]" and belongs
   // on the left with the text. An unanchored type match accepts "INTEGER[]".
   it("does not treat a list of numbers as a number column", () => {
-    for (const logical_type of ["INTEGER[]", "UBIGINT[]", "DECIMAL(18,3)[]", "DOUBLE[]"]) {
+    for (const logical_type of ["INTEGER[]", "UBIGINT[]", "BIGNUM[]", "DECIMAL(18,3)[]", "DOUBLE[]"]) {
       expect(isNumericColumn({ name: "l", logical_type }, [])).toBe(false);
       expect(isNumericColumn({ name: "l", logical_type }, [[1, 2]])).toBe(false);
     }
@@ -363,7 +363,7 @@ describe("isNumericColumn", () => {
 
   it("accepts the scalar numeric types as DuckDB spells them", () => {
     for (const logical_type of [
-      "TINYINT", "SMALLINT", "INTEGER", "BIGINT", "HUGEINT",
+      "TINYINT", "SMALLINT", "INTEGER", "BIGINT", "HUGEINT", "BIGNUM", "VARINT",
       "UTINYINT", "USMALLINT", "UINTEGER", "UBIGINT", "UHUGEINT",
       "FLOAT", "REAL", "DOUBLE", "DECIMAL(18,3)", "DECIMAL",
     ]) {
