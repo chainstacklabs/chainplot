@@ -149,6 +149,36 @@ describe("toChartNumber", () => {
 });
 
 describe("compareValues", () => {
+  it("sorts fractional numbers in both directions without rounding integers", () => {
+    const values = [12.5, 3.75, 101.125, 1e-8, -0.5, 8, -102.4];
+    const ascending = [-102.4, -0.5, 1e-8, 3.75, 8, 12.5, 101.125];
+    expect([...values].sort(compareValues)).toEqual(ascending);
+    expect([...values].sort((a, b) => -compareValues(a, b))).toEqual([...ascending].reverse());
+    expect(compareValues(9007199254740992, "9007199254740993")).toBe(-1);
+  });
+
+  it("compares fixed-point decimal strings exactly, including negatives and trailing zeros", () => {
+    const adjacent = ["12345678901234567890.001", "12345678901234567890.002"];
+    const values = ["7.25", "-7.25", "19.05", "-19.05", "0.00", ...adjacent.slice().reverse()];
+    expect(values.sort(compareValues)).toEqual(["-19.05", "-7.25", "0.00", "7.25", "19.05", ...adjacent]);
+    expect(compareValues("2.30", "2.3")).toBe(0);
+    expect(compareValues("-0.01", "0")).toBe(-1);
+    expect(compareValues(null, "0.00")).toBe(-1);
+  });
+
+  it("orders non-finite DOUBLE values as DuckDB does", () => {
+    const values = [5, "NaN", -100, "Infinity", null, 3.5, "-Infinity", -5];
+    expect(values.sort(compareValues)).toEqual(
+      [null, "-Infinity", -100, -5, 3.5, 5, "Infinity", "NaN"],
+    );
+    expect(compareValues("NaN", "NaN")).toBe(0);
+  });
+
+  it("keeps text columns in lexical order even when values resemble numbers", () => {
+    expect(compareValues("10.1", "2.1", false)).toBe(-1);
+    expect(compareValues("01", "1", false)).toBe(-1);
+  });
+
   it("orders the full signed range numerically, not lexicographically", () => {
     const values = ["10", "9", "-1", INT256_MIN, UINT256_MAX, "0"];
     expect([...values].sort(compareValues)).toEqual([
@@ -332,7 +362,7 @@ describe("isNumericColumn", () => {
   // A list of numbers is not a number: it renders as "[1, 2, 3]" and belongs
   // on the left with the text. An unanchored type match accepts "INTEGER[]".
   it("does not treat a list of numbers as a number column", () => {
-    for (const logical_type of ["INTEGER[]", "UBIGINT[]", "DECIMAL(18,3)[]", "DOUBLE[]"]) {
+    for (const logical_type of ["INTEGER[]", "UBIGINT[]", "BIGNUM[]", "DECIMAL(18,3)[]", "DOUBLE[]"]) {
       expect(isNumericColumn({ name: "l", logical_type }, [])).toBe(false);
       expect(isNumericColumn({ name: "l", logical_type }, [[1, 2]])).toBe(false);
     }
@@ -341,7 +371,7 @@ describe("isNumericColumn", () => {
 
   it("accepts the scalar numeric types as DuckDB spells them", () => {
     for (const logical_type of [
-      "TINYINT", "SMALLINT", "INTEGER", "BIGINT", "HUGEINT",
+      "TINYINT", "SMALLINT", "INTEGER", "BIGINT", "HUGEINT", "BIGNUM", "VARINT",
       "UTINYINT", "USMALLINT", "UINTEGER", "UBIGINT", "UHUGEINT",
       "FLOAT", "REAL", "DOUBLE", "DECIMAL(18,3)", "DECIMAL",
     ]) {
