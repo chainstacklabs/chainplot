@@ -84,7 +84,7 @@ export async function readLogs(
     }]);
   } catch (err) {
     if (err instanceof RpcError &&
-        /too many (results|logs)|block range (is )?too (large|wide)|query returned more than|response size exceeded/i.test(err.message)) {
+        /too many (results|logs)|block range (is )?too (large|wide)|block range limit exceeded|query returned more than|exceeds max results|response size exceeded/i.test(err.message)) {
       throw new LogLimitError();
     }
     throw err;

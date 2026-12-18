@@ -110,6 +110,22 @@ describe("finalized log reads", () => {
     }
   });
 
+  it("treats providers' range and result caps as a capped page", async () => {
+    for (const message of [
+      "rpc error -32602: Block range limit exceeded. See more details at https://docs.chainstack.com/docs/limits#evm-range-limits",
+      "rpc error -32602: query exceeds max results 20000, retry with the range 1-5",
+    ]) {
+      const { client } = fixture([]);
+      const capped: RpcClient = {
+        async call<T>(method: string, params: unknown[]): Promise<T> {
+          if (method === "eth_getLogs") throw new RpcError(true, message);
+          return client.call<T>(method, params);
+        },
+      };
+      await expect(readLogs(capped, filter, 1, 10)).rejects.toThrow(LogLimitError);
+    }
+  });
+
   it("drains outstanding header lookups on failure and rejects missing metadata", async () => {
     for (const bad of [null, block(4), { ...block(1), timestamp: undefined }]) {
       const { calls, client } = fixture([log(1), log(2), log(3)], (n) => n === 1 ? bad : block(n));
