@@ -181,13 +181,17 @@ describe("multichain backfill", () => {
   it("names the provider's error code or HTTP status, never its message", async () => {
     const plan = planBackfill({ sources: [source] });
     vi.stubEnv("ALPHA_RPC", "https://example.invalid/private-key");
-    for (const [response, expected] of [
-      [Response.json({ jsonrpc: "2.0", id: 1, error: { code: -32002, message: "private-provider-detail" } }), "JSON-RPC error -32002"],
-      [new Response("private-provider-detail", { status: 401 }), "HTTP 401"],
+    for (const [response, expected, retryable] of [
+      [Response.json({ jsonrpc: "2.0", id: 1, error: { code: -32002, message: "private-provider-detail" } }), "JSON-RPC error -32002", true],
+      [new Response("private-provider-detail", { status: 503 }), "HTTP 503", true],
+      [new Response("private-provider-detail", { status: 401 }), "HTTP 401", false],
     ] as const) {
-      vi.stubGlobal("fetch", async () => response.clone());
+      const request = vi.fn(async () => response.clone());
+      vi.stubGlobal("fetch", request);
       const error = await runBackfill(cwd, plan, { wait: async () => {} }).catch((err: unknown) => err);
-      expect(error).toMatchObject({ code: "transient_dependency", resource_id: "alpha" });
+      expect(error).toMatchObject({ resource_id: "alpha", retryable });
+      // A rejected credential fails on the first request instead of retrying.
+      if (!retryable) expect(request).toHaveBeenCalledTimes(1);
       expect((error as Error).message).toContain(expected);
       expect(JSON.stringify(error)).not.toMatch(/private/);
     }

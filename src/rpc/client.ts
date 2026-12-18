@@ -35,7 +35,11 @@ export function createRpcClient(
         throw new RpcError(true, `rpc request failed: ${String(err)}`);
       }
       if (!response.ok) {
-        throw new RpcError(true, `rpc http status ${response.status}`);
+        // A rejected credential or a wrong URL fails the same way on every
+        // retry; only timeouts, rate limits and server errors can recover.
+        const status = response.status;
+        const retryable = status === 408 || status === 429 || status >= 500;
+        throw new RpcError(retryable, `rpc http status ${status}`);
       }
       let body: unknown;
       try {
