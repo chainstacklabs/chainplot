@@ -222,15 +222,31 @@ export function toChartNumber(value: unknown, column: ColumnMeta): number {
   return Number(whole) + Number(remainder) / Number(divisor);
 }
 
-/** Sign-aware numeric compare, falling back to text for non-numbers. */
-export function compareValues(a: unknown, b: unknown): number {
-  const left = asBigInt(a);
-  const right = asBigInt(b);
-  if (left !== null && right !== null) {
-    return left < right ? -1 : left > right ? 1 : 0;
-  }
+/** Compare the original cells, not their rounded or grouped display values. */
+export function compareValues(a: unknown, b: unknown, numeric = true): number {
   const as = String(a ?? "");
   const bs = String(b ?? "");
+  if (numeric) {
+    // DOUBLE values arrive as numbers. Relational comparison with BigInt
+    // preserves the precision of integer strings, including raw amounts.
+    const left = typeof a === "number" && Number.isFinite(a) ? a : asBigInt(a);
+    const right = typeof b === "number" && Number.isFinite(b) ? b : asBigInt(b);
+    if (left !== null && right !== null) {
+      return left < right ? -1 : left > right ? 1 : 0;
+    }
+
+    // DuckDB serializes DECIMAL as fixed-point text. Compare at a common
+    // scale rather than rounding either operand through a double.
+    const fixed = /^(-?\d+)(?:\.(\d+))?$/;
+    const x = fixed.exec(as);
+    const y = fixed.exec(bs);
+    if (x && y) {
+      const scale = Math.max(x[2]?.length ?? 0, y[2]?.length ?? 0);
+      const l = BigInt(x[1] + (x[2] ?? "").padEnd(scale, "0"));
+      const r = BigInt(y[1] + (y[2] ?? "").padEnd(scale, "0"));
+      return l < r ? -1 : l > r ? 1 : 0;
+    }
+  }
   return as < bs ? -1 : as > bs ? 1 : 0;
 }
 

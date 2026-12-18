@@ -149,6 +149,28 @@ describe("toChartNumber", () => {
 });
 
 describe("compareValues", () => {
+  it("sorts fractional numbers in both directions without rounding integers", () => {
+    const values = [12.5, 3.75, 101.125, 1e-8, -0.5, 8, -102.4];
+    const ascending = [-102.4, -0.5, 1e-8, 3.75, 8, 12.5, 101.125];
+    expect([...values].sort(compareValues)).toEqual(ascending);
+    expect([...values].sort((a, b) => -compareValues(a, b))).toEqual([...ascending].reverse());
+    expect(compareValues(9007199254740992, "9007199254740993")).toBe(-1);
+  });
+
+  it("compares fixed-point decimal strings exactly, including negatives and trailing zeros", () => {
+    const adjacent = ["12345678901234567890.001", "12345678901234567890.002"];
+    const values = ["7.25", "-7.25", "19.05", "-19.05", "0.00", ...adjacent.slice().reverse()];
+    expect(values.sort(compareValues)).toEqual(["-19.05", "-7.25", "0.00", "7.25", "19.05", ...adjacent]);
+    expect(compareValues("2.30", "2.3")).toBe(0);
+    expect(compareValues("-0.01", "0")).toBe(-1);
+    expect(compareValues(null, "0.00")).toBe(-1);
+  });
+
+  it("keeps text columns in lexical order even when values resemble numbers", () => {
+    expect(compareValues("10.1", "2.1", false)).toBe(-1);
+    expect(compareValues("01", "1", false)).toBe(-1);
+  });
+
   it("orders the full signed range numerically, not lexicographically", () => {
     const values = ["10", "9", "-1", INT256_MIN, UINT256_MAX, "0"];
     expect([...values].sort(compareValues)).toEqual([

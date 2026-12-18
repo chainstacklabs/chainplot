@@ -77,7 +77,24 @@ function Chart({
   presentation: Record<string, PanelColumn> | undefined;
 }) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
-  const instanceRef = useRef<{ dispose(): void; resize(): void } | null>(null);
+  const instanceRef = useRef<ReturnType<typeof import("./echarts.js").init> | null>(null);
+  const [hidden, setHidden] = useState<Set<number>>(new Set());
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  const series = useMemo(() => {
+    const colors = dark
+      ? ["#007bff", "#2dd272", "#25a4ff", "#ffdd33", "#ff294c", "#b09aff", "#ff974d"]
+      : ["#007bff", "#25b15f", "#0095ff", "#ffd102", "#ff1a40", "#7953cc", "#e36b14"];
+    return columns.slice(1).map((index, i) => {
+      const column = result.columns[index]!;
+      return {
+        id: String(index),
+        index,
+        name: headerLabel(column, presentation?.[column.name]),
+        color: colors[i % colors.length]!,
+        data: result.rows.map((row) => toChartNumber(row[index], column)),
+      };
+    });
+  }, [columns, result, presentation, dark]);
 
   useEffect(() => {
     if (!el) return;
@@ -87,11 +104,10 @@ function Chart({
     // panels never downloads the charting library at all.
     void import("./echarts.js").then(({ init }) => {
       if (disposed) return;
-      const dark = matchMedia("(prefers-color-scheme: dark)").matches;
-      const instance = init(el, undefined, { renderer: "canvas" });
+      const instance = instanceRef.current ?? init(el, undefined, { renderer: "canvas" });
       instanceRef.current = instance;
 
-      const [categoryIndex, ...seriesIndexes] = columns;
+      const [categoryIndex] = columns;
       if (categoryIndex === undefined) return;
       const axis = result.rows.map((row) => String(row[categoryIndex] ?? ""));
       // A few bars are named things — tokens, wallets — and a dropped label
@@ -107,19 +123,11 @@ function Chart({
 
       instance.setOption({
         animationDuration: 400,
-        // Chainstack brand blue leading, then the kit's status contrasts.
-        color: dark
-          ? ["#007bff", "#2dd272", "#25a4ff", "#ffdd33", "#ff294c"]
-          : ["#007bff", "#25b15f", "#0095ff", "#ffd102", "#ff1a40"],
-        grid: { left: 8, right: 16, top: 24, bottom: 8, containLabel: true },
+        grid: { left: 8, right: 16, top: series.length > 1 ? 14 : 24, bottom: 8, containLabel: true },
         tooltip: {
           trigger: "axis",
           axisPointer: { type: kind === "bar" ? "shadow" : "line" },
         },
-        legend:
-          seriesIndexes.length > 1
-            ? { top: 0, textStyle: { color: text }, icon: "roundRect" }
-            : undefined,
         xAxis: {
           type: "category",
           data: axis,
@@ -141,33 +149,64 @@ function Chart({
           splitLine: { lineStyle: { color: grid } },
           axisLabel: { color: text },
         },
-        series: seriesIndexes.map((index) => {
-          const column = result.columns[index]!;
-          return {
-            name: headerLabel(column, presentation?.[column.name]),
+        series: series
+          .filter(({ index }) => !hidden.has(index))
+          .map(({ id, name, color, data }) => ({
+            id,
+            name,
+            color,
+            data,
             type: kind === "bar" ? "bar" : "line",
             smooth: kind !== "bar",
             showSymbol: result.rows.length <= 60,
             areaStyle: kind === "area" ? { opacity: 0.18 } : undefined,
             barMaxWidth: 36,
             itemStyle: { borderRadius: kind === "bar" ? [4, 4, 0, 0] : 0 },
-            data: result.rows.map((row) => toChartNumber(row[index], column)),
-          };
-        }),
-      });
+          })),
+      }, { replaceMerge: ["series"] });
     });
+    return () => { disposed = true; };
+  }, [result, kind, columns, series, dark, hidden, el]);
 
+  useEffect(() => {
+    if (!el) return;
     const observer = new ResizeObserver(() => instanceRef.current?.resize());
     observer.observe(el);
     return () => {
-      disposed = true;
       observer.disconnect();
       instanceRef.current?.dispose();
       instanceRef.current = null;
     };
-  }, [result, kind, columns, presentation, el]);
+  }, [el]);
 
-  return <div className="chart" ref={setEl} />;
+  // Keep the legend in normal flow: wrapped labels must not cover the grid.
+  return (
+    <div className="chart">
+      {series.length > 1 && (
+        <div className="chart-legend">
+          {series.map(({ id, index, name, color }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={!hidden.has(index)}
+              onClick={() => setHidden((previous) => {
+                const next = new Set(previous);
+                if (next.has(index)) next.delete(index);
+                else next.add(index);
+                return next;
+              })}
+              onMouseEnter={() => instanceRef.current?.dispatchAction({ type: "highlight", seriesId: id })}
+              onMouseLeave={() => instanceRef.current?.dispatchAction({ type: "downplay", seriesId: id })}
+            >
+              <span style={{ backgroundColor: color }} />
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="chart-plot" ref={setEl} />
+    </div>
+  );
 }
 
 /** Copies the exact value; says so for a moment, so the click is not silent. */
@@ -293,12 +332,13 @@ function DataTable({
   const sorted = useMemo(() => {
     if (sortCol === null) return filtered;
     const rows = [...filtered];
+    const numeric = numericColumns.has(sortCol);
     rows.sort((a, b) => {
-      const cmp = compareValues(a[sortCol], b[sortCol]);
+      const cmp = compareValues(a[sortCol], b[sortCol], numeric);
       return asc ? cmp : -cmp;
     });
     return rows;
-  }, [filtered, sortCol, asc]);
+  }, [filtered, sortCol, asc, numericColumns]);
 
   const virtual = sorted.length > VIRTUALIZE_ABOVE;
 

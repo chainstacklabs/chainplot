@@ -449,12 +449,53 @@ tr:hover .copy,
 /* ---- charts, states, footer ---- */
 
 .chart {
-  width: 100%;
-  height: 280px;
+  display: flex;
+  flex-direction: column;
+  min-height: 280px;
+  gap: 8px;
 }
 
 .panel.span-full .chart {
-  height: 340px;
+  min-height: 340px;
+}
+
+.chart-plot {
+  flex: 1 0 210px;
+  min-height: 0;
+  min-width: 0;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 12px;
+}
+
+.chart-legend button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  font: 0.8rem/1.35 var(--sans);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.chart-legend button[aria-pressed="false"] {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.chart-legend span {
+  flex: none;
+  width: 16px;
+  height: 10px;
+  border-radius: 3px;
 }
 
 /* ---- loading skeleton ---- */
