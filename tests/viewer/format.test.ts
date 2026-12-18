@@ -166,6 +166,14 @@ describe("compareValues", () => {
     expect(compareValues(null, "0.00")).toBe(-1);
   });
 
+  it("orders non-finite DOUBLE values as DuckDB does", () => {
+    const values = [5, "NaN", -100, "Infinity", null, 3.5, "-Infinity", -5];
+    expect(values.sort(compareValues)).toEqual(
+      [null, "-Infinity", -100, -5, 3.5, 5, "Infinity", "NaN"],
+    );
+    expect(compareValues("NaN", "NaN")).toBe(0);
+  });
+
   it("keeps text columns in lexical order even when values resemble numbers", () => {
     expect(compareValues("10.1", "2.1", false)).toBe(-1);
     expect(compareValues("01", "1", false)).toBe(-1);

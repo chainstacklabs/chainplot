@@ -222,6 +222,9 @@ export function toChartNumber(value: unknown, column: ColumnMeta): number {
   return Number(whole) + Number(remainder) / Number(divisor);
 }
 
+// JSON has no infinities or NaN, so DuckDB sends those DOUBLEs as text.
+const NON_FINITE = new Map([["-Infinity", -Infinity], ["Infinity", Infinity], ["NaN", NaN]]);
+
 /** Compare the original cells, not their rounded or grouped display values. */
 export function compareValues(a: unknown, b: unknown, numeric = true): number {
   const as = String(a ?? "");
@@ -229,9 +232,13 @@ export function compareValues(a: unknown, b: unknown, numeric = true): number {
   if (numeric) {
     // DOUBLE values arrive as numbers. Relational comparison with BigInt
     // preserves the precision of integer strings, including raw amounts.
-    const left = typeof a === "number" && Number.isFinite(a) ? a : asBigInt(a);
-    const right = typeof b === "number" && Number.isFinite(b) ? b : asBigInt(b);
+    const left = typeof a === "number" && Number.isFinite(a) ? a : NON_FINITE.get(as) ?? asBigInt(a);
+    const right = typeof b === "number" && Number.isFinite(b) ? b : NON_FINITE.get(bs) ?? asBigInt(b);
     if (left !== null && right !== null) {
+      // NaN sorts above every other number, as in DuckDB.
+      const ln = Number.isNaN(left);
+      const rn = Number.isNaN(right);
+      if (ln || rn) return ln === rn ? 0 : ln ? 1 : -1;
       return left < right ? -1 : left > right ? 1 : 0;
     }
 
