@@ -13,6 +13,7 @@ import { validate } from "./commands/validate.js";
 import { planCommand } from "./commands/plan.js";
 import { applyCommand } from "./commands/apply.js";
 import { refreshCommand } from "./commands/refresh.js";
+import { backfillCommand } from "./commands/backfill.js";
 import { runsList, runsShow, runsCancel } from "./commands/runs.js";
 import { serveCommand } from "./commands/serve.js";
 import { publishCommand } from "./commands/publish.js";
@@ -224,6 +225,17 @@ export async function runCli(
         options.publishTarget,
         options.jsonl ?? false,
       );
+    });
+
+  program
+    .command("backfill")
+    .description("preview or apply a bounded multichain EVM log snapshot")
+    .requiredOption("--config <file>", "local JSON source list")
+    .option("--apply <digest>", "execute the reviewed configuration")
+    .option("--jsonl", "stream committed checkpoints before the result")
+    .action(async (options: { config: string; apply?: string; jsonl?: boolean }) => {
+      commandName = "backfill";
+      result = await backfillCommand(opts.cwd, options);
     });
 
   const runs = program.command("runs").description("run journal operations");

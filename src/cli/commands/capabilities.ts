@@ -32,6 +32,7 @@ export function capabilities(): CommandResult<CapabilitiesData> {
       "plan",
       "apply",
       "refresh",
+      "backfill",
       "runs list",
       "runs show",
       "runs cancel",

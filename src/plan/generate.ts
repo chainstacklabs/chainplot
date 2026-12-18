@@ -3,6 +3,7 @@ import path from "node:path";
 import type { RpcClient } from "../rpc/client.js";
 import { getFinalizedHead } from "../rpc/heads.js";
 import type { ChainSource, EventSource, ProjectDocument } from "../project/types.js";
+import { DEFAULT_BLOCK_BUDGET } from "../project/limits.js";
 import {
   lastProvenCompleteBlock,
   requiredEnd,
@@ -64,8 +65,6 @@ export interface GeneratePlanOptions {
   now?: () => Date;
   publishTargetId?: string;
 }
-
-const DEFAULT_BLOCK_BUDGET = 100_000;
 
 export function projectDigest(cwd: string): string {
   return sha256Hex(fs.readFileSync(path.join(cwd, "chainplot.yaml"), "utf8"));

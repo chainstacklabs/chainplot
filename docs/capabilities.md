@@ -19,6 +19,7 @@ Machine-readable source of truth: `chainplot capabilities --json`.
 | `apply --plan` | shipped | digest-bound, idempotency journal, locks |
 | `build` | shipped | full static release; `--mode results_only\|dataset_referenced` |
 | `refresh` | shipped | `--publish-target` publishes |
+| [`backfill --config`](backfill.md) | shipped | separate multichain EVM snapshot producer; offline preview, digest-gated execution |
 | `query` / `dataset describe` / `test` | shipped | offline over snapshots |
 | `serve` | shipped | binds 127.0.0.1 by default; `--host 0.0.0.0` inside a container |
 | `publish` | shipped | directory + S3-compatible (R2 verified) |

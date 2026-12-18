@@ -136,6 +136,7 @@ limit 10
 | `plan --intent ingest\|refresh\|build` | Write a digest-bound plan (read-only probes) |
 | `apply --plan <ref>` | Execute that plan, and only that plan |
 | `refresh` | `plan --intent refresh` + `apply` |
+| [`backfill --config`](docs/backfill.md) | Preview or resume an independent multichain EVM log snapshot |
 | `build` | Write the full static release |
 | `serve` | Preview a release; binds 127.0.0.1 unless `--host` says otherwise |
 | `publish` | Push a release to a directory or S3-compatible target |
