@@ -178,6 +178,21 @@ describe("multichain backfill", () => {
     expect(request).toHaveBeenCalledTimes(6);
   });
 
+  it("names the provider's error code or HTTP status, never its message", async () => {
+    const plan = planBackfill({ sources: [source] });
+    vi.stubEnv("ALPHA_RPC", "https://example.invalid/private-key");
+    for (const [response, expected] of [
+      [Response.json({ jsonrpc: "2.0", id: 1, error: { code: -32002, message: "private-provider-detail" } }), "JSON-RPC error -32002"],
+      [new Response("private-provider-detail", { status: 401 }), "HTTP 401"],
+    ] as const) {
+      vi.stubGlobal("fetch", async () => response.clone());
+      const error = await runBackfill(cwd, plan, { wait: async () => {} }).catch((err: unknown) => err);
+      expect(error).toMatchObject({ code: "transient_dependency", resource_id: "alpha" });
+      expect((error as Error).message).toContain(expected);
+      expect(JSON.stringify(error)).not.toMatch(/private/);
+    }
+  });
+
   it("keeps the last snapshot, retries, and resumes each chain without duplicate logs", async () => {
     const f = fixture();
     const plan = planBackfill(config);

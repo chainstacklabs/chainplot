@@ -140,8 +140,11 @@ export async function runBackfill(cwd: string, plan: BackfillPlan, opts: Options
         const { id, error } = failures[0];
         // Never forward an RPC response body, network exception or secret URL.
         if (error instanceof RpcError) {
+          // A numeric code or status is safe to show and tells the user what to fix.
+          const [, code, status] = /^rpc (?:error (-?\d+):|http status (\d{3})$)/.exec(error.message) ?? [];
+          const detail = code ? ` (JSON-RPC error ${code})` : status ? ` (HTTP ${status})` : "";
           throw commandError(error.retryable ? "transient_dependency" : "source_inconsistent",
-            "RPC request failed or returned inconsistent data", { resource_id: id, retryable: error.retryable });
+            `RPC request failed or returned inconsistent data${detail}`, { resource_id: id, retryable: error.retryable });
         }
         throw error;
       }
