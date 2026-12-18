@@ -6,6 +6,8 @@
  */
 import type { ProjectDocument } from "./types.js";
 
+export const DEFAULT_BLOCK_BUDGET = 100_000;
+
 /**
  * Rows a single query may return.
  *

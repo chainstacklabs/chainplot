@@ -74,6 +74,19 @@ describe("rpc client", () => {
     });
   });
 
+  it("retries only HTTP statuses that can recover", async () => {
+    for (const [status, retryable] of [
+      [400, false], [401, false], [403, false], [404, false],
+      [408, true], [429, true], [500, true], [503, true],
+    ] as const) {
+      const client = createRpcClient("https://rpc.invalid", async () => new Response("", { status }));
+      await expect(client.call("eth_chainId", [])).rejects.toMatchObject({
+        message: `rpc http status ${status}`,
+        retryable,
+      });
+    }
+  });
+
   it("maps connection refused to retryable RpcError", async () => {
     const client = createRpcClient("http://127.0.0.1:1");
     await expect(getHeader(client, 1)).rejects.toBeInstanceOf(RpcError);
